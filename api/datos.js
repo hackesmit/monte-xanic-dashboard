@@ -15,8 +15,9 @@
 //   GET  ?tabla=<t>&desde=<n>   one page of up to PAGINA rows, ordered by the
 //                               table's fixed column (the client loops pages).
 //   POST { tabla, claves }      the upload preview's existence probe: the
-//                               conflict-key columns of the rows whose first
-//                               conflict column is one of `claves`.
+//                               conflict-key columns of ALL the rows whose
+//                               first conflict column is one of `claves`
+//                               (paged here, past PostgREST's 1000-row cap).
 //
 // Nothing here writes. The order column and the probe columns are fixed per
 // table on the server, so a client chooses neither a column nor a filter.
@@ -113,10 +114,20 @@ export default async function handler(req, res) {
     const cols = ALLOWED_TABLES[tabla].conflict.split(',').map(s => s.trim());
     // In slices: each key is quoted and percent-encoded, and a thousand of them
     // in one in.(...) would run past the URL length a proxy accepts.
+    // Each slice is paged too (xd-pg2): the filter is on the first conflict
+    // column only and one sample_id has many dates, so a slice can match more
+    // than the PAGINA rows PostgREST returns. The order is the whole conflict
+    // key, unique per row, so the pages neither skip nor repeat a row.
+    const orden = cols.map(c => `${c}.asc`).join(',');
     const filas = [];
     for (let i = 0; i < claves.length; i += LOTE_CLAVES) {
       const parte = claves.slice(i, i + LOTE_CLAVES);
-      filas.push(...await sb(`${tabla}?select=${cols.join(',')}&${cols[0]}=in.${enc(lista(parte))}`));
+      const base = `${tabla}?select=${cols.join(',')}&${cols[0]}=in.${enc(lista(parte))}&order=${orden}&limit=${PAGINA}`;
+      for (let desde = 0; ; desde += PAGINA) {
+        const pagina = await sb(`${base}&offset=${desde}`);
+        filas.push(...pagina);
+        if (pagina.length < PAGINA) break;
+      }
     }
     return res.status(200).json({ ok: true, filas });
   } catch (e) {
