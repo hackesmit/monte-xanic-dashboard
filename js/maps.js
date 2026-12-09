@@ -49,6 +49,26 @@ export const MapStore = {
 
   // ── Aggregate grape_receptions data by section ──
 
+  // Berry rows → the rows the map aggregates: the latest measurement (most
+  // daysPostCrush) per lot. Spreads the full row so variety/appellation/
+  // medicion/av/ag/polyphenols/anthocyanins reach the classification engine,
+  // and adds fieldLot plus the aliases the map/chart layers expect.
+  // The vintage filter comes FIRST (xd-8r9): picking the latest across
+  // vintages let a later-day row of another year win, and aggregateBySection
+  // then dropped the lot, so its section read Sin datos for the map vintage.
+  latestByLot(rows, vintage) {
+    const latest = new Map();
+    for (const d of rows) {
+      if (!d.lotCode) continue;
+      if (vintage && d.vintage !== vintage) continue;
+      const prev = latest.get(d.lotCode);
+      if (!prev || (d.daysPostCrush || 0) > (prev.daysPostCrush || 0)) {
+        latest.set(d.lotCode, { ...d, fieldLot: d.lotCode, vintageYear: d.vintage, berryAvgWeight: d.berryFW });
+      }
+    }
+    return [...latest.values()];
+  },
+
   aggregateBySection(data, vintage) {
     this.sectionData = {};
     this.sectionLots = {};
