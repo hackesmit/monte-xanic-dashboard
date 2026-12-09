@@ -272,13 +272,18 @@ export const Explorer = {
       }
       // ANT Extractability - requires wine match
       out.antExtractability = null;
-      if (typeof d.tANT === 'number' && d.lotCode && CONFIG.berryToWine[d.lotCode]) {
-        const wineLots = CONFIG.berryToWine[d.lotCode];
+      // Same pairing as the Extracción chart (Charts._buildExtractionPairs):
+      // the wine of the berry's own vintage, its highest antoWX, tANT > 0.
+      if (typeof d.tANT === 'number' && d.tANT > 0 && d.lotCode && CONFIG.berryToWine[d.lotCode]) {
+        const wineLots = CONFIG.berryToWine[d.lotCode]
+          .filter(wl => Charts._wineCodeVintage(wl) === Number(d.vintage));
         const wineData = DataStore.wineRecepcion || [];
         for (const wl of wineLots) {
-          const wine = wineData.find(w => w.codigoBodega === wl && typeof w.antoWX === 'number');
-          if (wine) {
-            out.antExtractability = Math.round((wine.antoWX / d.tANT) * 1000) / 10;
+          const antos = wineData
+            .filter(w => w.codigoBodega === wl && typeof w.antoWX === 'number')
+            .map(w => w.antoWX);
+          if (antos.length) {
+            out.antExtractability = Math.round((Math.max(...antos) / d.tANT) * 1000) / 10;
             break;
           }
         }
