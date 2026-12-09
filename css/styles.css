@@ -3150,6 +3150,10 @@ body.demo-mode-active .row-clickable        { display: none; }
 .pronostico-tabla  { margin-top: 0; }
 .pronostico-tabla td { white-space: nowrap; }
 .pronostico-dia    { color: var(--muted); font-size: var(--text-sm); }
+@media (max-width: 768px) {
+  /* 44 px touch target, 16 px so iOS does not zoom on focus (hq-wvacv). */
+  .pronostico-corte input { min-height: 44px; font-size: var(--text-lg); }
+}
 .pronostico-fecha  { color: var(--muted); }
 .pronostico-pronostico .pronostico-fecha { color: var(--text); font-weight: 600; }
 .pronostico-vacio, .pronostico-pie { font-size: var(--text-md); color: var(--muted); margin: 8px 0; }
