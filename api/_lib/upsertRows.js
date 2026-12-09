@@ -13,6 +13,7 @@
 // and role checks - this module assumes the caller is already authorized.
 import { sanitizeEvaluaciones, panelConsensus, panelRejectionReason } from '../../js/quality-scale.js';
 import { ALLOWED_TABLES } from './allowedTables.js';
+import { COLUMN_TYPES, validateRow } from '../../js/validation.js';
 import {
   supabaseFetch, isIndeterminateStatus, indeterminado, INDETERMINADO_STATUS,
 } from './supabaseFetch.js';
@@ -137,6 +138,20 @@ export async function upsertRows({ table, rows }) {
             error: `Fila ${i + 1}: llave de conflicto '${col}' falta o está vacía` });
         }
       }
+    }
+  }
+
+  // 4c. Row values (xd-1lg). The same server gate /api/row runs on an edit:
+  // column types plus the non-negative floor on the sanitary tallies (xd-b0o).
+  // Without it a new Mediciones row (the form's save, the Pre-recepcion upload)
+  // could store health_picadura = -500, whose negative damage share wins the
+  // cleanest sanitary bucket; the DB has no CHECK on these columns. Tables
+  // validation.js does not describe (reception_lots, pre_receptions) pass as
+  // before. Runs after the whitelist strip so a dropped column is never judged.
+  if (COLUMN_TYPES[table]) {
+    for (let i = 0; i < rows.length; i++) {
+      const v = validateRow(table, rows[i], { action: 'insert' });
+      if (!v.ok) return reply(400, { ok: false, error: `Fila ${i + 1}: ${v.error}` });
     }
   }
 
