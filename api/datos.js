@@ -13,7 +13,7 @@
 // Two reads, both available to any valid session (the same audience the anon
 // key had):
 //   GET  ?tabla=<t>&desde=<n>   one page of up to PAGINA rows, ordered by the
-//                               table's fixed column (the client loops pages).
+//                               table's fixed, unique order (the client loops pages).
 //   POST { tabla, claves }      the upload preview's existence probe: the
 //                               conflict-key columns of ALL the rows whose
 //                               first conflict column is one of `claves`
@@ -26,16 +26,20 @@ import { rateLimit } from './_lib/rateLimit.js';
 import { ALLOWED_TABLES } from './_lib/allowedTables.js';
 import { supabaseFetch } from './_lib/supabaseFetch.js';
 
-// The tables this route serves and the column each is paged in. The orders are
-// the ones js/dataLoader.js used against PostgREST before, unchanged.
+// The tables this route serves and the order each is paged in. The leading
+// column is the one js/dataLoader.js used against PostgREST before; every order
+// ends in the table's primary key `id` (xd-pee). The leading columns repeat, and
+// Postgres keeps no fixed order among tied rows between two LIMIT/OFFSET
+// queries, so without a unique last column a row tied across a page edge came
+// back on both pages or on neither.
 export const LECTURA = {
-  wine_samples:             'sample_date',
-  prefermentativos:         'measurement_date',
-  tank_receptions:          'reception_date',
-  reception_lots:           'reception_id',
-  mediciones_tecnicas:      'medicion_date',
-  harvest_target_overrides: 'id',
-  berry_samples:            'sample_date',
+  wine_samples:             'sample_date.asc,id.asc',
+  prefermentativos:         'measurement_date.asc,id.asc',
+  tank_receptions:          'reception_date.asc,id.asc',
+  reception_lots:           'reception_id.asc,id.asc',
+  mediciones_tecnicas:      'medicion_date.asc,id.asc',
+  harvest_target_overrides: 'id.asc',
+  berry_samples:            'sample_date.asc,id.asc',
 };
 
 const PAGINA = 1000;       // PostgREST caps a response at 1000 rows
@@ -99,7 +103,7 @@ export default async function handler(req, res) {
       if (!Number.isSafeInteger(desde) || desde < 0) {
         return res.status(400).json({ ok: false, error: 'Parámetro desde inválido' });
       }
-      const filas = await sb(`${tabla}?select=*&order=${LECTURA[tabla]}.asc&limit=${PAGINA}&offset=${desde}`);
+      const filas = await sb(`${tabla}?select=*&order=${LECTURA[tabla]}&limit=${PAGINA}&offset=${desde}`);
       return res.status(200).json({ ok: true, filas });
     }
 
