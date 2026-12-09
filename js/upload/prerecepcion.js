@@ -213,7 +213,12 @@ export const prerecepcionParser = {
       obj.vintage_year = null;
       const dateStr = obj.medicion_date || obj.reception_date;
       if (dateStr) {
-        const y = new Date(dateStr).getFullYear();
+        // The year comes from the string, never from a local-time Date
+        // (xd-vye): 'YYYY-MM-DD' parses as UTC midnight, so getFullYear() in
+        // the lab's zone (America/Tijuana) read 2025-01-01 as 2024. Any other
+        // shape falls back to the parsed date's UTC year.
+        const iso = /^(\d{4})-\d{2}-\d{2}/.exec(String(dateStr));
+        const y = iso ? Number(iso[1]) : new Date(dateStr).getUTCFullYear();
         if (y >= 2015 && y <= 2040) obj.vintage_year = y;
       }
 
