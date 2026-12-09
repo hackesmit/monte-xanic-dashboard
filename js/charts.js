@@ -60,6 +60,30 @@ export const Charts = {
     return result;
   },
 
+  // Unit of a prediction mini-chart axis. tANT is ppm (ppm ME) everywhere
+  // else in the dashboard; these charts said mg/L (hq-wvacv).
+  _predUnit(axis) {
+    return axis === 'brix' ? '°Bx' : axis === 'ant' ? 'ppm' : '';
+  },
+
+  // Tooltip date of a prediction chart point. t0 is the first sample's day at
+  // UTC midnight, so the day is read in UTC; the browser zone printed the day
+  // before in Tijuana (hq-wvacv).
+  _predFecha(t0, xDays, opts) {
+    return new Date(t0 + xDays * 86_400_000)
+      .toLocaleDateString('es-MX', { ...opts, timeZone: 'UTC' });
+  },
+
+  // Harvest timeline x tick: day 1 is 1 Jul of the vintage. The axis runs past
+  // 30 Nov (harvest days cap at 150, plus 10 of padding), so the month list
+  // covers December too (hq-wvacv).
+  _harvestDayLabel(vintage, day) {
+    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const d = new Date(Date.UTC(vintage, 6, 1));
+    d.setUTCDate(d.getUTCDate() + day - 1);
+    return `${d.getUTCDate()} ${meses[d.getUTCMonth()]}`;
+  },
+
   _getThemeColor(varName) {
     return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   },
@@ -1754,12 +1778,7 @@ export const Charts = {
     }
 
     // Month label formatter for x-axis
-    const monthNames = ['Jul', 'Ago', 'Sep', 'Oct', 'Nov'];
-    const dayToLabel = (day) => {
-      const d = new Date(Date.UTC(vintage, 6, 1));
-      d.setUTCDate(d.getUTCDate() + day - 1);
-      return `${d.getUTCDate()} ${monthNames[d.getUTCMonth() - 6] || ''}`;
-    };
+    const dayToLabel = (day) => this._harvestDayLabel(vintage, day);
 
     this._createChart(canvasId, canvas, {
       type: 'bar',
@@ -3062,12 +3081,11 @@ export const Charts = {
     if (existingChart) existingChart.destroy();
     const canvasId = canvas.id || `pred-${axis}-${Math.random().toString(36).slice(2,8)}`;
     if (this.instances[canvasId]) { this.instances[canvasId].destroy(); }
-    const unit = axis === 'brix' ? '°Bx' : axis === 'ant' ? 'mg/L' : '';
+    const unit = this._predUnit(axis);
     const fmtVal = v => axis === 'brix' ? `${Number(v).toFixed(1)} ${unit}`
                   : axis === 'ant' ? `${Math.round(Number(v))} ${unit}`
                   : Number(v).toFixed(2);
-    const fmtDate = xDays => new Date(t0 + xDays * dayMs)
-      .toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    const fmtDate = xDays => this._predFecha(t0, xDays, { day: 'numeric', month: 'short' });
     this.instances[canvasId] = new Chart(canvas, {
       type: 'line',
       data: { datasets },
@@ -3182,12 +3200,11 @@ export const Charts = {
     if (existingChart) existingChart.destroy();
     const canvasId = canvas.id || `pred-detail-${axis}-${Math.random().toString(36).slice(2,8)}`;
     if (this.instances[canvasId]) { this.instances[canvasId].destroy(); }
-    const unit = axis === 'brix' ? '°Bx' : axis === 'ant' ? 'mg/L' : '';
+    const unit = this._predUnit(axis);
     const fmtVal = v => axis === 'brix' ? `${Number(v).toFixed(1)} ${unit}`
                   : axis === 'ant' ? `${Math.round(Number(v))} ${unit}`
                   : Number(v).toFixed(2);
-    const fmtDate = xDays => new Date(t0 + xDays * dayMs)
-      .toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+    const fmtDate = xDays => this._predFecha(t0, xDays, { weekday: 'short', day: 'numeric', month: 'short' });
     this.instances[canvasId] = new Chart(canvas, {
       type: 'line',
       data: { datasets },

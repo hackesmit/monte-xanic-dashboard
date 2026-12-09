@@ -404,22 +404,30 @@ export const WeatherStore = {
     const year   = vintageYear || parseInt(iso.substring(0, 4));
     const valley = CONFIG.getWeatherValley(appellation);
     const start  = `${year}-07-01`;
-    const endD   = new Date(iso);
     let total    = 0;
     let totalDays = 0;
     let missingDays = 0;
-    const cur    = new Date(start);
-    while (cur <= endD) {
+    for (const d of this._seasonDays(start, iso)) {
       totalDays++;
-      const d = cur.toISOString().split('T')[0];
       const dayData = this._byDate[d];
       const row = dayData ? (dayData[valley] || dayData['VDG']) : null;
       if (row && row.rainfall_mm !== null && row.rainfall_mm >= 0) total += row.rainfall_mm;
       else missingDays++;
-      cur.setDate(cur.getDate() + 1);
     }
     // Same coverage guard as GDD: a partial sum would silently under-report.
     return this._coverageOk(totalDays, missingDays) ? total : null;
+  },
+
+  // Every ISO day from start to end, both included, stepped in UTC. A local
+  // setDate walk shifts an hour when daylight saving ends in Tijuana and
+  // drops the last day of the range (hq-wvacv).
+  _seasonDays(start, end) {
+    const days = [];
+    const endMs = Date.parse(`${end}T00:00:00Z`);
+    for (let t = Date.parse(`${start}T00:00:00Z`); t <= endMs; t += 86400000) {
+      days.push(new Date(t).toISOString().slice(0, 10));
+    }
+    return days;
   },
 
   // Cumulative aggregates need nearly every day: null beyond 3 missing days or 10%.
@@ -435,14 +443,11 @@ export const WeatherStore = {
     if (this._gddCache[cacheKey] !== undefined) return this._gddCache[cacheKey];
     const year = parseInt(iso.substring(0, 4));
     const start = `${year}-07-01`;
-    const endD = new Date(iso);
     let total = 0;
     let totalDays = 0;
     let missingDays = 0;
-    const cur = new Date(start);
-    while (cur <= endD) {
+    for (const d of this._seasonDays(start, iso)) {
       totalDays++;
-      const d = cur.toISOString().split('T')[0];
       const dayData = this._byDate[d];
       const row = dayData ? (dayData[valley] || dayData['VDG']) : null;
       if (row && row.temp_avg !== null) {
@@ -450,7 +455,6 @@ export const WeatherStore = {
       } else {
         missingDays++;
       }
-      cur.setDate(cur.getDate() + 1);
     }
     // Return null if too many days missing (>3 or >10% of range)
     const result = this._coverageOk(totalDays, missingDays)

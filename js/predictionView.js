@@ -190,7 +190,7 @@ export const PredictionView = {
       if (p.reason === 'ph-temprano') return 'pH temprano';
       if (p.reason === 'riesgo-ph') return 'Riesgo pH';
       if (!p.recommendedDate) return null;
-      return p.recommendedDate.toLocaleDateString('es-MX',
+      return Prediction.fechaPrediccion(p.recommendedDate,
         { day: 'numeric', month: 'short' });
     })();
     const dateClass = (p.reason && p.reason !== null)
@@ -205,7 +205,7 @@ export const PredictionView = {
     const badgeText = isAlert ? '⚠ Aviso' : (isEmpty ? '' : p.label);
 
     const closesText = p.brixWindowCloses
-      ? `cierra ${p.brixWindowCloses.toLocaleDateString('es-MX',
+      ? `cierra ${Prediction.fechaPrediccion(p.brixWindowCloses,
           { day: 'numeric', month: 'short' })}`
       : '';
     const horizonDays = p.recommendedDate
@@ -321,7 +321,7 @@ export const PredictionView = {
       if (p.reason === 'ph-temprano') return 'pH temprano antes del Brix';
       if (p.reason === 'riesgo-ph') return 'Riesgo: pH apretará la ventana';
       if (p.recommendedDate) {
-        return p.recommendedDate.toLocaleDateString('es-MX',
+        return Prediction.fechaPrediccion(p.recommendedDate,
           { weekday: 'long', day: 'numeric', month: 'long' });
       }
       return '-';
@@ -329,7 +329,7 @@ export const PredictionView = {
     statusEl.textContent = statusText;
     statusEl.classList.toggle('is-reason', !!p.reason && p.reason !== 'ya-en-ventana');
     const closesText = p.brixWindowCloses
-      ? `cierra ${p.brixWindowCloses.toLocaleDateString('es-MX',
+      ? `cierra ${Prediction.fechaPrediccion(p.brixWindowCloses,
           { day: 'numeric', month: 'short' })}`
       : '';
     const horizonDays = p.recommendedDate
