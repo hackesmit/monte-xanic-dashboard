@@ -18,7 +18,9 @@ function blacklistTimeoutMs() {
  */
 export async function verifyToken(token, { checkBlacklist = true } = {}) {
   const secret = process.env.SESSION_SECRET;
-  if (!token || !secret) return { error: 'Unauthorized', status: 401 };
+  // Only a string is a token (xd-3si): a number, array or object from a JSON
+  // body would throw on .split below and reach the caller as a platform 500.
+  if (typeof token !== 'string' || !token || !secret) return { error: 'Unauthorized', status: 401 };
 
   const parts = token.split('.');
   if (parts.length !== 2) return { error: 'Invalid token', status: 401 };
