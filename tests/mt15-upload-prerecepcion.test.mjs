@@ -271,6 +271,35 @@ describe('MT.15 — Pre-recepción parser', () => {
   });
 });
 
+// xd-vye: a 1 January row kept the year before in the lab's zone, because the
+// vintage came from new Date('YYYY-MM-DD').getFullYear() (UTC midnight read in
+// local time). npm test runs this file under TZ=America/Tijuana too.
+describe('MT.15 - vintage_year of a 1 January row (xd-vye)', () => {
+  it('reads 2025-01-01 as 2025 in every zone, and 2024-12-31 as 2024', async () => {
+    const XLSX = await import('xlsx');
+    const headers = ['Vintrace','No. Reporte','Fecha medición técnica','Fecha recepción de uva','Variedad','Lote de campo'];
+    const aoa = [
+      ['MEDICIÓN TÉCNICA','','','','',''],
+      ['','','','','',''],
+      headers,
+      ['VT-A','MT-25-J01', new Date(Date.UTC(2025, 0, 1)), null, 'Cabernet Sauvignon', '25CSMX-1'],
+      ['VT-B','MT-24-D31', new Date(Date.UTC(2024, 11, 31)), null, 'Merlot', '24MEMX-1'],
+      ['VT-C','MT-25-J02', null, '2025-01-01', 'Merlot', '25MEMX-1'],
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, 'Pre-recepción');
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx', cellDates: true });
+    const result = await prerecepcionParser.parse(asFakeFile(Buffer.from(buf), 'jan1.xlsx'));
+    const rows = result.targets[0].rows;
+    const by = (c) => rows.find(r => r.medicion_code === c);
+    assert.equal(by('MT-25-J01').medicion_date, '2025-01-01');
+    assert.equal(by('MT-25-J01').vintage_year, 2025);
+    assert.equal(by('MT-24-D31').vintage_year, 2024);
+    assert.equal(by('MT-25-J02').vintage_year, 2025);
+  });
+});
+
 // Vendimia 2026 format (RG- Prerecepcion Vendimia 2026.xlsx, from the winery,
 // 2026-08-12). The workbook heads the evaluator columns on the banner row
 // above the main header row, drops the seed block and the WineXray/polyphenol

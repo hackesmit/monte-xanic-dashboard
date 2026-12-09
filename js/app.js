@@ -476,26 +476,11 @@ export const App = {
       }
 
       case 'map': {
-        // Bridge berry data → MapStore format (latest measurement per lot).
-        // Spread the full row so variety/appellation/medicion/av/ag/polyphenols/
-        // anthocyanins flow through to the classification engine; add fieldLot +
-        // aliases the map/chart layers expect.
-        const latestByLot = {};
-        for (const d of cleanBerry) {
-          if (!d.lotCode) continue;
-          const prev = latestByLot[d.lotCode];
-          if (!prev || (d.daysPostCrush || 0) > (prev.daysPostCrush || 0)) {
-            latestByLot[d.lotCode] = {
-              ...d,
-              fieldLot: d.lotCode,
-              vintageYear: d.vintage,
-              berryAvgWeight: d.berryFW
-            };
-          }
-        }
+        // Bridge berry data → MapStore format: the latest measurement per lot
+        // in the map vintage (MapStore.latestByLot, xd-8r9).
         const vintage = Filters.state.mapVintage;
         MapStore.currentVintage = vintage;
-        MapStore.aggregateBySection(Object.values(latestByLot), vintage);
+        MapStore.aggregateBySection(MapStore.latestByLot(cleanBerry, vintage), vintage);
         MapStore.render();
         break;
       }

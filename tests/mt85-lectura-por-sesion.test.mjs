@@ -166,7 +166,45 @@ describe('MT.85 - /api/datos checks the session on every read', () => {
     await handler(makeReq({ method: 'POST', body: { tabla: 'wine_samples', claves: ['A,1', 'B"2'] } }), res);
     assert.equal(res.statusCode, 200);
     const u = decodeURIComponent(lecturas()[0].url);
-    assert.match(u, /wine_samples\?select=sample_id,sample_date,sample_seq&sample_id=in\.\("A,1","B\\"2"\)$/);
+    assert.match(u, /wine_samples\?select=sample_id,sample_date,sample_seq&sample_id=in\.\("A,1","B\\"2"\)&order=sample_id\.asc,sample_date\.asc,sample_seq\.asc&limit=1000&offset=0$/);
+  });
+
+  // xd-pg2: one sample_id has many dates, so one slice of keys can match more
+  // rows than PostgREST returns in one response (1000). The stub honours
+  // limit/offset and caps at 1000, as PostgREST does.
+  it('the probe pages a slice past the 1000-row cap and returns every matching row', async () => {
+    const handler = await cargarHandler();
+    const todas = Array.from({ length: 1600 }, (_, i) => ({ sample_id: `S${i % 2}`, sample_date: `d${i}`, sample_seq: 1 }));
+    globalThis.fetch = async (url) => {
+      const u = new URL(String(url));
+      llamadas.push({ url: String(url), headers: {} });
+      if (u.pathname.endsWith('/token_blacklist')) return jsonRes(200, []);
+      const limit = Math.min(Number(u.searchParams.get('limit') ?? 1000), 1000);
+      const offset = Number(u.searchParams.get('offset') ?? 0);
+      return jsonRes(200, todas.slice(offset, offset + limit));
+    };
+    const res = makeRes();
+    await handler(makeReq({ method: 'POST', body: { tabla: 'wine_samples', claves: ['S0', 'S1'] } }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.filas.length, 1600);
+    assert.equal(new Set(res.body.filas.map(f => f.sample_date)).size, 1600);
+    assert.equal(lecturas().length, 2);
+  });
+
+  it('the probe stops after a full page followed by an empty one', async () => {
+    const handler = await cargarHandler();
+    const todas = Array.from({ length: 1000 }, (_, i) => ({ sample_id: 'S0', sample_date: `d${i}`, sample_seq: 1 }));
+    globalThis.fetch = async (url) => {
+      const u = new URL(String(url));
+      llamadas.push({ url: String(url), headers: {} });
+      if (u.pathname.endsWith('/token_blacklist')) return jsonRes(200, []);
+      const offset = Number(u.searchParams.get('offset') ?? 0);
+      return jsonRes(200, todas.slice(offset, offset + 1000));
+    };
+    const res = makeRes();
+    await handler(makeReq({ method: 'POST', body: { tabla: 'wine_samples', claves: ['S0'] } }), res);
+    assert.equal(res.body.filas.length, 1000);
+    assert.equal(lecturas().length, 2);
   });
 
   it('the probe splits a long key list into requests of 200 and joins the rows', async () => {

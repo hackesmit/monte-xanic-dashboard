@@ -1,6 +1,7 @@
 // ── Map Store: SVG vineyard heatmaps with metric color coding ──
 import { CONFIG } from './config.js';
 import { scoreAll, aggregateSection } from './classification.js';
+import { weightedMeanStats } from './aggregations.js';
 
 export const MapStore = {
   currentRanch: 'MX',
@@ -48,6 +49,26 @@ export const MapStore = {
 
   // ── Aggregate grape_receptions data by section ──
 
+  // Berry rows → the rows the map aggregates: the latest measurement (most
+  // daysPostCrush) per lot. Spreads the full row so variety/appellation/
+  // medicion/av/ag/polyphenols/anthocyanins reach the classification engine,
+  // and adds fieldLot plus the aliases the map/chart layers expect.
+  // The vintage filter comes FIRST (xd-8r9): picking the latest across
+  // vintages let a later-day row of another year win, and aggregateBySection
+  // then dropped the lot, so its section read Sin datos for the map vintage.
+  latestByLot(rows, vintage) {
+    const latest = new Map();
+    for (const d of rows) {
+      if (!d.lotCode) continue;
+      if (vintage && d.vintage !== vintage) continue;
+      const prev = latest.get(d.lotCode);
+      if (!prev || (d.daysPostCrush || 0) > (prev.daysPostCrush || 0)) {
+        latest.set(d.lotCode, { ...d, fieldLot: d.lotCode, vintageYear: d.vintage, berryAvgWeight: d.berryFW });
+      }
+    }
+    return [...latest.values()];
+  },
+
   aggregateBySection(data, vintage) {
     this.sectionData = {};
     this.sectionLots = {};
@@ -65,25 +86,20 @@ export const MapStore = {
       this.sectionLots[sectionId].push(row);
     }
 
-    // Compute weighted averages per section
+    // Section averages follow the KPI cards' policy (xd-lq0): weighted by
+    // tonnage (_weight) only when every lot with a value has a tonnage, else a
+    // plain mean. Counting a lot with no tonnage as 1 t made a section's colour
+    // and detail disagree with the KPI cards. One policy: weightedMeanStats.
     for (const [sectionId, lots] of Object.entries(this.sectionLots)) {
-      const agg = { lotCount: lots.length };
+      const agg = { lotCount: lots.length, unweighted: false };
 
       const chemFields = ['brix','pH','ta','tANT','berryFW',
         'ag','am','av','ipt','polyphenols','anthocyanins'];
 
       for (const f of chemFields) {
-        let sumW = 0, totalW = 0;
-        for (const lot of lots) {
-          const val = lot[f];
-          // Wave 1 #1: honor per-lot _weight from mediciones.tons_received.
-          const w = (typeof lot._weight === 'number' && lot._weight > 0) ? lot._weight : 1;
-          if (val !== null && val !== undefined && !isNaN(val)) {
-            sumW += val * w;
-            totalW += w;
-          }
-        }
-        agg[f] = totalW > 0 ? sumW / totalW : null;
+        const st = weightedMeanStats(lots, f);
+        agg[f] = st.mean;
+        if (st.mean !== null && !st.weighted) agg.unweighted = true;
       }
 
       this.sectionData[sectionId] = agg;
@@ -390,6 +406,9 @@ export const MapStore = {
           <div class="detail-metric"><span class="dm-label">Peso Baya</span><span class="dm-value">${fmt(data.berryFW, 2)} g</span></div>
         </div>
       `;
+      if (data.unweighted) {
+        html += '<div class="detail-sub">Promedio simple: hay lotes sin toneladas registradas.</div>';
+      }
 
     } else {
       html += '<div style="padding:20px;color:var(--muted);text-align:center">Sin datos para esta sección</div>';
