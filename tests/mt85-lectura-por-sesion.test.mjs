@@ -97,7 +97,7 @@ describe('MT.85 - /api/datos checks the session on every read', () => {
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { ok: true, filas: [{ id: 1 }] });
     const [r] = lecturas();
-    assert.match(r.url, /\/rest\/v1\/wine_samples\?select=\*&order=sample_date\.asc&limit=1000&offset=1000$/);
+    assert.match(r.url, /\/rest\/v1\/wine_samples\?select=\*&order=sample_date\.asc,id\.asc&limit=1000&offset=1000$/);
     assert.equal(r.headers.apikey, 'test-service-key');
     assert.equal(res.headers['Cache-Control'], 'private, no-store');
   });
