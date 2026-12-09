@@ -691,3 +691,11 @@ export function computeAll({
     || a.appellation.localeCompare(b.appellation));
   return results;
 }
+
+// Prints a date computeOne returned (recommendedDate, brixWindowCloses). They
+// count from the last sample's day at UTC midnight, so they are read in UTC;
+// the browser zone (America/Tijuana, UTC-7) printed the day before (hq-wvacv).
+export function fechaPrediccion(date, opts) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return null;
+  return date.toLocaleDateString('es-MX', { ...opts, timeZone: 'UTC' });
+}
